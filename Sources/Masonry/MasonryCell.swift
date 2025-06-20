@@ -7,6 +7,7 @@
 
 import Foundation
 
+@MainActor
 struct MasonryCell<Item: MasonryItem>: Sendable, Hashable {
 
   let index: Int

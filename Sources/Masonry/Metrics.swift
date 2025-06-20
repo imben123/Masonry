@@ -21,7 +21,7 @@ public enum MasonryItemHeight: Int, CaseIterable, Sendable, CustomDebugStringCon
 
   case extraSmall = 2, small = 3, medium = 4, large = 5, extraLarge = 6
 
-  var heightMultiplier: CGFloat {
+  public var heightMultiplier: CGFloat {
     CGFloat(rawValue) / 4
   }
 }

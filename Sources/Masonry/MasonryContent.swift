@@ -7,13 +7,26 @@
 
 import Foundation
 
-final class MasonryContent<Item: MasonryItem>: RandomAccessCollection, ObservableObject {
+@MainActor
+final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessCollection, ObservableObject {
 
-  let items: [Item]
-  let numberOfItemsPerRow: Int
+  @Published var items: [Item] {
+    didSet {
+      gapPositions = []
+      sharedCellPositions = []
+      cells = []
+    }
+  }
+  var numberOfItemsPerRow: Int {
+    didSet {
+      gapPositions = []
+      sharedCellPositions = []
+      cells = []
+    }
+  }
 
-  @Published private var gapPositions: [Int] = []
-  @Published private var sharedCellPositions: [Int] = []
+  private var gapPositions: [Int] = []
+  private var sharedCellPositions: [Int] = []
   private var cells: [MasonryCell<Item>] = []
 
   private var allGapPositions: [Int] {
@@ -28,11 +41,9 @@ final class MasonryContent<Item: MasonryItem>: RandomAccessCollection, Observabl
   let startIndex: Int = 0
   var endIndex: Int { items.count + allGapPositions.count - sharedCellPositions.count }
 
-  init(items: [Item], numberOfItemsPerRow: Int) {
-    self.numberOfItemsPerRow = numberOfItemsPerRow
+  init(items: [Item], itemSize: CGFloat, numberOfItemsPerRow: Int) {
+    self.numberOfItemsPerRow = Swift.min(Swift.max(numberOfItemsPerRow, 1), 100)
     self.items = items
-
-    computeCellsForPositions(upTo: 50)
   }
 
   subscript(position: Int) -> MasonryCell<Item> {
@@ -43,6 +54,7 @@ final class MasonryContent<Item: MasonryItem>: RandomAccessCollection, Observabl
   private func computeCellsForPositions(upTo finalPosition: Int) {
     let finalPosition = Swift.min(finalPosition, endIndex)
     guard cells.count <= finalPosition else { return }
+    print("Computing cells up to \(finalPosition)")
     for position in cells.count...finalPosition {
       let startPoint = self.startPoint(at: position)
       guard let itemIndex = indexOfFirstItem(at: position) else {
@@ -126,6 +138,14 @@ final class MasonryContent<Item: MasonryItem>: RandomAccessCollection, Observabl
       return nil
     }
     return resultIndex
+  }
+
+  func index(_ i: Int, offsetBy distance: Int) -> Int {
+    // Implementing this here as default Collection implementation
+    // will attempt to check the bounds in advance.
+    // As we dynamically resize this collection we want to never
+    // throw errors and just act like we're infinitly large
+    return i + distance
   }
 
   func index(after i: Int) -> Int {

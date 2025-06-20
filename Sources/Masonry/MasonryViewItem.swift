@@ -8,5 +8,5 @@
 import Foundation
 
 public protocol MasonryItem: Hashable, Identifiable, Sendable {
-  var preferredHeight: MasonryItemHeight { get }
+  @MainActor var preferredHeight: MasonryItemHeight { get }
 }
