@@ -10,6 +10,9 @@ let package = Package(
       .library(name: "Masonry", targets: ["Masonry"]),
     ],
     targets: [
-      .target(name: "Masonry")
+      .target(name: "Masonry",
+              swiftSettings: [
+                .defaultIsolation(MainActor.self)
+              ])
     ]
 )

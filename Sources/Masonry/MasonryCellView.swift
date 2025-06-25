@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct MasonryCellView<Item: MasonryItem & Sendable, Content: View>: View {
+struct MasonryCellView<Item: MasonryItem, Content: View>: View {
 
   let item: Item
   let cellSize: CGFloat

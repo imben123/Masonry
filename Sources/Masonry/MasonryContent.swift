@@ -7,7 +7,6 @@
 
 import Foundation
 
-@MainActor
 final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessCollection, ObservableObject {
 
   @Published var items: [Item] {
@@ -31,7 +30,7 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
 
   private var allGapPositions: [Int] {
     let numberOfCells = items.count + gapPositions.count - sharedCellPositions.count
-    var additionalGaps = numberOfCells % numberOfItemsPerRow
+    var additionalGaps = numberOfCells % Swift.max(numberOfItemsPerRow, 1)
     if additionalGaps == 0 {
       additionalGaps = numberOfItemsPerRow
     }
@@ -48,11 +47,11 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
 
   subscript(position: Int) -> MasonryCell<Item> {
     computeCellsForPositions(upTo: position)
-    return cells[safe: position] ?? .init(index: position, items: [], startPoint: .normal)
+    return cells[safe: position] ?? .pendingCell(index: position)
   }
 
-  private func computeCellsForPositions(upTo finalPosition: Int) {
-    let finalPosition = Swift.min(finalPosition, endIndex)
+  func computeCellsForPositions(upTo position: Int) {
+    let finalPosition = Swift.min(position, endIndex)
     guard cells.count <= finalPosition else { return }
     print("Computing cells up to \(finalPosition)")
     for position in cells.count...finalPosition {

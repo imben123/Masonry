@@ -7,7 +7,7 @@
 
 import Foundation
 
-public enum MasonryItemHeight: Int, CaseIterable, Sendable, CustomDebugStringConvertible {
+public enum MasonryItemHeight: Int, CaseIterable, CustomDebugStringConvertible {
 
   public var debugDescription: String {
     switch self {

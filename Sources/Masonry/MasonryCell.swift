@@ -7,9 +7,9 @@
 
 import Foundation
 
-@MainActor
-struct MasonryCell<Item: MasonryItem>: Sendable, Hashable {
+struct MasonryCell<Item: MasonryItem>: Hashable {
 
+  let pendingContent: Bool
   let index: Int
   let items: [Item]
   var startPoint: MasonryItemStartPoint
@@ -18,7 +18,20 @@ struct MasonryCell<Item: MasonryItem>: Sendable, Hashable {
   // Used to make sure every gap is unique
   private let idIfGap: UUID?
 
+  static func pendingCell(index: Int) -> MasonryCell<Item> {
+    MasonryCell(pendingContent: true, index: index)
+  }
+
   init(index: Int, items: [Item], startPoint: MasonryItemStartPoint, itemHeights: [MasonryItemHeight] = []) {
+    self.init(pendingContent: false, index: index, items: items, startPoint: startPoint, itemHeights: itemHeights)
+  }
+
+  private init(pendingContent: Bool,
+               index: Int,
+               items: [Item] = [],
+               startPoint: MasonryItemStartPoint = .normal,
+               itemHeights: [MasonryItemHeight] = []) {
+    self.pendingContent = pendingContent
     self.index = index
     self.items = items
     self.startPoint = startPoint

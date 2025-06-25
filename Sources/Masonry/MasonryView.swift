@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-public struct MasonryView<Item: MasonryItem & Sendable, ItemView: View>: View {
+public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let items: [Item]
   let minItemWidth: CGFloat?
   let width: CGFloat?
@@ -47,13 +47,31 @@ public struct MasonryView<Item: MasonryItem & Sendable, ItemView: View>: View {
                        minItemWidth: minItemWidth,
                        itemView: itemView,
                        width: geometry.size.width)
+          // Assert a brand new MasonryView if the number of columns changes
+          .id(ItemWidthHasher(
+            items: items,
+            width: geometry.size.width,
+            minItemWidth: minItemWidth
+          ))
         }
       }
     }
   }
 }
 
-struct _MasonryView<Item: MasonryItem & Sendable, ItemView: View>: View {
+struct ItemWidthHasher<Item: Hashable & Sendable>: Hashable, Sendable {
+  let items: [Item]
+  let numOfCols: Int
+
+  init(items: [Item], width: CGFloat, minItemWidth: CGFloat?) {
+    self.items = items
+    let minItemWidth = minItemWidth ?? width / 5
+    let numberOfItemsPerRow = Int(width / minItemWidth)
+    self.numOfCols = numberOfItemsPerRow
+  }
+}
+
+struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   @Namespace private var namespace
 
@@ -133,7 +151,7 @@ struct _MasonryView<Item: MasonryItem & Sendable, ItemView: View>: View {
 
 // MARK: -
 
-public struct ExampleItem: MasonryItem, Sendable {
+nonisolated public struct ExampleItem: MasonryItem {
   public let index: Int
   public let color: Color
   public var height: MasonryItemHeight?
@@ -153,9 +171,11 @@ public struct ExampleItem: MasonryItem, Sendable {
 
 public struct MasonryPreview: View {
 
-  @State private var items: [ExampleItem] = (0..<10000).map(ExampleItem.init)
+  @State private var items: [ExampleItem] = []
 
-  public init() {}
+  public init() {
+    _items = State(initialValue: (0..<10000).map { ExampleItem(index: $0) })
+  }
 
   public var body: some View {
     MasonryView(items: items) { item in
