@@ -22,7 +22,7 @@ struct MasonryCellView<Item: MasonryItem, Content: View>: View {
     .frame(width: cellSize, height: cellSize * height.heightMultiplier)
     .overlay { content(item, height) }
 //    .matchedGeometryEffect(id: item.id, in: namespace)
-    .overlay { Rectangle().stroke().foregroundStyle(Color.green) }
+//    .overlay { Rectangle().stroke().foregroundStyle(Color.green) }
 //    .padding(.bottom, itemSpacing)
   }
 }

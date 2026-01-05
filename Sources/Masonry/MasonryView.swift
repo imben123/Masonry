@@ -34,6 +34,13 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   }
 
   public var body: some View {
+    bodyWithoutPadding
+      .padding(.vertical, -200)
+      .contentMargins(.vertical, 200)
+  }
+
+  @ViewBuilder
+  private var bodyWithoutPadding: some View {
     if let width {
       _MasonryView(items: items,
                    minItemWidth: minItemWidth,
