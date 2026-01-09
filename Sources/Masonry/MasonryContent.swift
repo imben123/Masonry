@@ -40,7 +40,7 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
   let startIndex: Int = 0
   var endIndex: Int { items.count + allGapPositions.count - sharedCellPositions.count }
 
-  init(items: [Item], itemSize: CGFloat, numberOfItemsPerRow: Int) {
+  init(items: [Item], numberOfItemsPerRow: Int) {
     self.numberOfItemsPerRow = Swift.min(Swift.max(numberOfItemsPerRow, 1), 100)
     self.items = items
   }
@@ -53,7 +53,7 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
   func computeCellsForPositions(upTo position: Int) {
     let finalPosition = Swift.min(position, endIndex)
     guard cells.count <= finalPosition else { return }
-    print("Computing cells up to \(finalPosition)")
+//    print("Computing cells up to \(finalPosition)")
     for position in cells.count...finalPosition {
       let startPoint = self.startPoint(at: position)
       guard let itemIndex = indexOfFirstItem(at: position) else {

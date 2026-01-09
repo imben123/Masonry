@@ -11,53 +11,65 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let items: [Item]
   let minItemWidth: CGFloat?
   let width: CGFloat?
+  let spacing: CGFloat
   let itemView: (Item, MasonryItemHeight) -> ItemView
 
   public init(items: [Item],
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
+              spacing: CGFloat = 8,
               @ViewBuilder itemView: @escaping (Item) -> ItemView) {
     self.items = items
     self.minItemWidth = minItemWidth
     self.width = width
+    self.spacing = spacing
     self.itemView = { item, _ in itemView(item) }
   }
 
   public init(items: [Item],
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
+              spacing: CGFloat = 8,
               @ViewBuilder itemView: @escaping (Item, MasonryItemHeight) -> ItemView) {
     self.items = items
     self.minItemWidth = minItemWidth
     self.width = width
+    self.spacing = spacing
     self.itemView = itemView
   }
 
   public var body: some View {
     bodyWithoutPadding
-      .padding(.vertical, -200)
-      .contentMargins(.vertical, 200)
+      .padding(.vertical, -(minItemWidth ?? 200) * 2)
+      .contentMargins(.vertical, (minItemWidth ?? 200) * 2)
   }
 
   @ViewBuilder
   private var bodyWithoutPadding: some View {
     if let width {
-      _MasonryView(items: items,
-                   minItemWidth: minItemWidth,
-                   itemView: itemView,
-                   width: width)
-        .frame(width: width)
+      _MasonryView(
+        items: items,
+        metrics: MasonryViewMetrics(width: width,
+                                    minItemWidth: minItemWidth,
+                                    spacing: spacing),
+        itemView: itemView
+      )
+      .frame(width: width)
     } else {
       GeometryReader { geometry in
         ScrollView {
-          _MasonryView(items: items,
-                       minItemWidth: minItemWidth,
-                       itemView: itemView,
-                       width: geometry.size.width)
+          _MasonryView(
+            items: items,
+            metrics: MasonryViewMetrics(width: geometry.size.width,
+                                        minItemWidth: minItemWidth,
+                                        spacing: spacing),
+            itemView: itemView
+          )
           // Assert a brand new MasonryView if the number of columns changes
           .id(ItemWidthHasher(
             items: items,
             width: geometry.size.width,
+            spacing: spacing,
             minItemWidth: minItemWidth
           ))
         }
@@ -70,10 +82,10 @@ struct ItemWidthHasher<Item: Hashable & Sendable>: Hashable, Sendable {
   let items: [Item]
   let numOfCols: Int
 
-  init(items: [Item], width: CGFloat, minItemWidth: CGFloat?) {
+  init(items: [Item], width: CGFloat, spacing: CGFloat, minItemWidth: CGFloat?) {
     self.items = items
-    let minItemWidth = minItemWidth ?? width / 5
-    let numberOfItemsPerRow = Int(width / minItemWidth)
+    let minItemWidth = minItemWidth ?? (width - spacing * 4) / 5
+    let numberOfItemsPerRow = Int(width / (minItemWidth + spacing))
     self.numOfCols = numberOfItemsPerRow
   }
 }
@@ -82,38 +94,26 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   @Namespace private var namespace
 
-  let items: [Item]
-  let minItemWidth: CGFloat
+  let metrics: MasonryViewMetrics
   let itemView: (Item, MasonryItemHeight) -> ItemView
 
   @State private var content: MasonryContent<Item>
-  let width: CGFloat
 
-  private var numberOfColumns: Int {
-    Int(width / minItemWidth)
-  }
-
-  private var cellSize: CGFloat {
-    width / CGFloat(numberOfColumns)
-  }
+  private var numberOfColumns: Int { metrics.numberOfColumns }
+  private var spacing: CGFloat { metrics.spacing }
+  private var cellHeight: CGFloat { metrics.cellHeight }
+  private var cellWidth: CGFloat { metrics.cellWidth }
+  private var cellSize: CGSize { metrics.cellSize }
 
   init(items: [Item],
-       minItemWidth: CGFloat?,
-       itemView: @escaping (Item, MasonryItemHeight) -> ItemView,
-       width: CGFloat) {
-    let minItemWidth = minItemWidth ?? width / 5
-    let numberOfItemsPerRow = Int(width / minItemWidth)
-    let numberOfColumns = Int(width / minItemWidth)
-    let cellSize = (width / CGFloat(numberOfColumns))
-    self.items = items
-    self.minItemWidth = minItemWidth
-    self.width = width
+       metrics: MasonryViewMetrics,
+       itemView: @escaping (Item, MasonryItemHeight) -> ItemView) {
+    self.metrics = metrics
+    self.itemView = itemView
     self._content = State(initialValue: MasonryContent(
       items: items,
-      itemSize: cellSize,
-      numberOfItemsPerRow: numberOfItemsPerRow
+      numberOfItemsPerRow: metrics.numberOfColumns
     ))
-    self.itemView = itemView
   }
 
   var body: some View {
@@ -121,36 +121,32 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
       ForEach(content, id: \.self) { cell in
         VStack(spacing: 0) {
           if cell.items.count >= 1 {
-            MasonryCellView(item: cell.items[0],
+            MasonryItemView(item: cell.items[0],
                             cellSize: cellSize,
+                            spacing: spacing,
                             height: cell.itemHeights[0],
                             namespace: namespace,
                             content: itemView)
           }
           if cell.items.count == 2 {
-            MasonryCellView(item: cell.items[1],
+            MasonryItemView(item: cell.items[1],
                             cellSize: cellSize,
+                            spacing: spacing,
                             height: cell.itemHeights[1],
                             namespace: namespace,
                             content: itemView)
           }
         }
-        .offset(y: cellSize * cell.yOffsetMultiplier)
-        .frame(width: cellSize, height: cellSize, alignment: .top)
+        .offset(y: cellHeight * cell.yOffsetMultiplier)
+        .frame(width: cellWidth, height: cellHeight, alignment: .top)
       }
-    }
-    .onChange(of: items) { _, newValue in
-      content.items = newValue
-    }
-    .onChange(of: numberOfColumns) { _, newValue in
-      content.numberOfItemsPerRow = newValue
     }
   }
 
   private var columns: [GridItem] {
     return (0..<numberOfColumns).map { _ in
-      GridItem(.fixed(cellSize),
-               spacing: 0,
+      GridItem(.fixed(cellWidth),
+               spacing: spacing,
                alignment: .top)
     }
   }
