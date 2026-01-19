@@ -12,26 +12,31 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let minItemWidth: CGFloat?
   let width: CGFloat?
   let spacing: CGFloat
-  let itemView: (Item, MasonryItemHeight) -> ItemView
+  let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
+  @Binding var selection: Set<Item.ID>
 
   public init(items: [Item],
+              selection: Binding<Set<Item.ID>>,
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
-              @ViewBuilder itemView: @escaping (Item) -> ItemView) {
+              @ViewBuilder itemView: @escaping (Item, Bool) -> ItemView) {
     self.items = items
+    self._selection = selection
     self.minItemWidth = minItemWidth
     self.width = width
     self.spacing = spacing
-    self.itemView = { item, _ in itemView(item) }
+    self.itemView = { item, _, isSelected in itemView(item, isSelected) }
   }
 
   public init(items: [Item],
+              selection: Binding<Set<Item.ID>>,
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
-              @ViewBuilder itemView: @escaping (Item, MasonryItemHeight) -> ItemView) {
+              @ViewBuilder itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.items = items
+    self._selection = selection
     self.minItemWidth = minItemWidth
     self.width = width
     self.spacing = spacing
@@ -49,6 +54,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
     if let width {
       _MasonryView(
         items: items,
+        selection: $selection,
         metrics: MasonryViewMetrics(width: width,
                                     minItemWidth: minItemWidth,
                                     spacing: spacing),
@@ -60,6 +66,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
         ScrollView {
           _MasonryView(
             items: items,
+            selection: $selection,
             metrics: MasonryViewMetrics(width: geometry.size.width,
                                         minItemWidth: minItemWidth,
                                         spacing: spacing),
@@ -95,9 +102,10 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   @Namespace private var namespace
 
   let metrics: MasonryViewMetrics
-  let itemView: (Item, MasonryItemHeight) -> ItemView
+  let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
+  @Binding var selection: Set<Item.ID>
 
-  @State private var content: MasonryContent<Item>
+  @StateObject private var content: MasonryContent<Item>
 
   private var numberOfColumns: Int { metrics.numberOfColumns }
   private var spacing: CGFloat { metrics.spacing }
@@ -106,11 +114,13 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   private var cellSize: CGSize { metrics.cellSize }
 
   init(items: [Item],
+       selection: Binding<Set<Item.ID>>,
        metrics: MasonryViewMetrics,
-       itemView: @escaping (Item, MasonryItemHeight) -> ItemView) {
+       itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.metrics = metrics
     self.itemView = itemView
-    self._content = State(initialValue: MasonryContent(
+    self._selection = selection
+    self._content = StateObject(wrappedValue: MasonryContent(
       items: items,
       numberOfItemsPerRow: metrics.numberOfColumns
     ))
@@ -122,24 +132,46 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
         VStack(spacing: 0) {
           if cell.items.count >= 1 {
             MasonryItemView(item: cell.items[0],
+                            isSelected: selection.contains(cell.items[0].id),
                             cellSize: cellSize,
                             spacing: spacing,
                             height: cell.itemHeights[0],
                             namespace: namespace,
-                            content: itemView)
+                            content: itemView,
+                            requestHeightUpdate: {
+                              content.invalidateLayout(from: cell.items[0])
+                            })
+              .onTapGesture {
+                toggleSelection(for: cell.items[0].id)
+              }
           }
           if cell.items.count == 2 {
             MasonryItemView(item: cell.items[1],
+                            isSelected: selection.contains(cell.items[1].id),
                             cellSize: cellSize,
                             spacing: spacing,
                             height: cell.itemHeights[1],
                             namespace: namespace,
-                            content: itemView)
+                            content: itemView,
+                            requestHeightUpdate: {
+                              content.invalidateLayout(from: cell.items[1])
+                            })
+              .onTapGesture {
+                toggleSelection(for: cell.items[1].id)
+              }
           }
         }
         .offset(y: cellHeight * cell.yOffsetMultiplier)
         .frame(width: cellWidth, height: cellHeight, alignment: .top)
       }
+    }
+  }
+
+  private func toggleSelection(for id: Item.ID) {
+    if selection.contains(id) {
+      selection.remove(id)
+    } else {
+      selection.insert(id)
     }
   }
 
@@ -175,28 +207,37 @@ nonisolated public struct ExampleItem: MasonryItem {
 public struct MasonryPreview: View {
 
   @State private var items: [ExampleItem] = []
+  @State private var selection: Set<Int> = []
 
   public init() {
     _items = State(initialValue: (0..<10000).map { ExampleItem(index: $0) })
   }
 
   public var body: some View {
-    MasonryView(items: items) { item in
-      VStack {
-        Spacer()
-        HStack {
+    VStack {
+      Text("Selected: \(selection.count) items")
+        .padding()
+      MasonryView(items: items, selection: $selection) { item, isSelected in
+        VStack {
           Spacer()
-          Text("\(item.index)")
+          HStack {
+            Spacer()
+            Text("\(item.index)")
+            Spacer()
+          }
           Spacer()
         }
-        Spacer()
+        .background(isSelected ? Color.gray : item.color)
+        .cornerRadius(5)
+        .overlay(
+          RoundedRectangle(cornerRadius: 5)
+            .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 3)
+        )
       }
-      .background(item.color)
-      .cornerRadius(5)
     }
   }
 }
 
-#Preview {
-  MasonryPreview()
-}
+// #Preview {
+//   MasonryPreview()
+// }

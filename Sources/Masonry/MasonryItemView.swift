@@ -10,11 +10,13 @@ import SwiftUI
 struct MasonryItemView<Item: MasonryItem, Content: View>: View {
 
   let item: Item
+  let isSelected: Bool
   let cellSize: CGSize
   let spacing: CGFloat
   let height: MasonryItemHeight
   let namespace: Namespace.ID
-  let content: (Item, MasonryItemHeight) -> Content
+  let content: (Item, MasonryItemHeight, Bool) -> Content
+  let requestHeightUpdate: () -> Void
 
   var body: some View {
     VStack(spacing: 0) {
@@ -22,7 +24,10 @@ struct MasonryItemView<Item: MasonryItem, Content: View>: View {
         EmptyView()
       }
       .frame(width: cellSize.width, height: (cellSize.height * height.heightMultiplier) - spacing)
-      .overlay { content(item, height) }
+      .overlay {
+        content(item, height, isSelected)
+          .environment(\.requestHeightUpdate, requestHeightUpdate)
+      }
       Spacer().frame(height: spacing)
         .overlay { Rectangle().fill().foregroundStyle(Color.yellow) }
     }

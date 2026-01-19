@@ -45,6 +45,18 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
     self.items = items
   }
 
+  func invalidateLayout(from item: Item) {
+    guard let cellIndex = cells.firstIndex(where: { $0.items.contains(item) }) else {
+      return
+    }
+    objectWillChange.send()
+    if cellIndex < cells.count {
+      cells.removeSubrange(cellIndex..<cells.count)
+    }
+    gapPositions.removeAll { $0 >= cellIndex }
+    sharedCellPositions.removeAll { $0 >= cellIndex }
+  }
+
   subscript(position: Int) -> MasonryCell<Item> {
     computeCellsForPositions(upTo: position)
     return cells[safe: position] ?? .pendingCell(index: position)
