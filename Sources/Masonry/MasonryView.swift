@@ -67,7 +67,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
           _MasonryView(
             items: items,
             selection: $selection,
-            metrics: MasonryViewMetrics(width: geometry.size.width,
+            metrics: MasonryViewMetrics(width: geometry.size.width - 16,
                                         minItemWidth: minItemWidth,
                                         spacing: spacing),
             itemView: itemView
@@ -75,10 +75,11 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
           // Assert a brand new MasonryView if the number of columns changes
           .id(ItemWidthHasher(
             items: items,
-            width: geometry.size.width,
+            width: geometry.size.width - 16,
             spacing: spacing,
             minItemWidth: minItemWidth
           ))
+          .padding(.horizontal, 8)
         }
       }
     }

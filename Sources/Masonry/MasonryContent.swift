@@ -65,7 +65,6 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
   func computeCellsForPositions(upTo position: Int) {
     let finalPosition = Swift.min(position, endIndex)
     guard cells.count <= finalPosition else { return }
-//    print("Computing cells up to \(finalPosition)")
     for position in cells.count...finalPosition {
       let startPoint = self.startPoint(at: position)
       guard let itemIndex = indexOfFirstItem(at: position) else {
