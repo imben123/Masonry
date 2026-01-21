@@ -15,6 +15,8 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
   @Binding var selection: Set<Item.ID>
 
+  @State private var itemSizeChangeTrigger = UUID()
+
   public init(items: [Item],
               selection: Binding<Set<Item.ID>>,
               minItemWidth: CGFloat? = nil,
@@ -58,6 +60,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
         metrics: MasonryViewMetrics(width: width,
                                     minItemWidth: minItemWidth,
                                     spacing: spacing),
+        reloadContent: { self.itemSizeChangeTrigger = UUID() },
         itemView: itemView
       )
       .frame(width: width)
@@ -70,10 +73,12 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
             metrics: MasonryViewMetrics(width: geometry.size.width - 16,
                                         minItemWidth: minItemWidth,
                                         spacing: spacing),
+            reloadContent: { self.itemSizeChangeTrigger = UUID() },
             itemView: itemView
           )
           // Assert a brand new MasonryView if the number of columns changes
           .id(ItemWidthHasher(
+            itemSizeChangeTrigger: itemSizeChangeTrigger,
             items: items,
             width: geometry.size.width - 16,
             spacing: spacing,
@@ -87,10 +92,16 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
 }
 
 struct ItemWidthHasher<Item: Hashable & Sendable>: Hashable, Sendable {
+  let itemSizeChangeTrigger: UUID
   let items: [Item]
   let numOfCols: Int
 
-  init(items: [Item], width: CGFloat, spacing: CGFloat, minItemWidth: CGFloat?) {
+  init(itemSizeChangeTrigger: UUID,
+       items: [Item],
+       width: CGFloat,
+       spacing: CGFloat,
+       minItemWidth: CGFloat?) {
+    self.itemSizeChangeTrigger = itemSizeChangeTrigger
     self.items = items
     let minItemWidth = minItemWidth ?? (width - spacing * 4) / 5
     let numberOfItemsPerRow = Int(width / (minItemWidth + spacing))
@@ -103,6 +114,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   @Namespace private var namespace
 
   let metrics: MasonryViewMetrics
+  let reloadContent: () -> Void
   let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
   @Binding var selection: Set<Item.ID>
 
@@ -117,8 +129,10 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   init(items: [Item],
        selection: Binding<Set<Item.ID>>,
        metrics: MasonryViewMetrics,
+       reloadContent: @escaping () -> Void,
        itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.metrics = metrics
+    self.reloadContent = reloadContent
     self.itemView = itemView
     self._selection = selection
     self._content = StateObject(wrappedValue: MasonryContent(
@@ -140,7 +154,8 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
                             namespace: namespace,
                             content: itemView,
                             requestHeightUpdate: {
-                              content.invalidateLayout(from: cell.items[0])
+//                              content.invalidateLayout(from: cell.items[0])
+                              reloadContent()
                             })
               .onTapGesture {
                 toggleSelection(for: cell.items[0].id)
@@ -155,7 +170,8 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
                             namespace: namespace,
                             content: itemView,
                             requestHeightUpdate: {
-                              content.invalidateLayout(from: cell.items[1])
+//                              content.invalidateLayout(from: cell.items[1])
+                              reloadContent()
                             })
               .onTapGesture {
                 toggleSelection(for: cell.items[1].id)
