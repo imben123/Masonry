@@ -77,7 +77,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
             itemView: itemView
           )
           // Assert a brand new MasonryView if the number of columns changes
-          .id(ItemWidthHasher(
+          .id(MasonryViewIdentifier(
             itemSizeChangeTrigger: itemSizeChangeTrigger,
             items: items,
             width: geometry.size.width - 16,
@@ -91,7 +91,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   }
 }
 
-struct ItemWidthHasher<Item: Hashable & Sendable>: Hashable, Sendable {
+struct MasonryViewIdentifier<Item: Hashable & Sendable>: Hashable, Sendable {
   let itemSizeChangeTrigger: UUID
   let items: [Item]
   let numOfCols: Int
