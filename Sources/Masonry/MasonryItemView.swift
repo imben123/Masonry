@@ -10,12 +10,12 @@ import SwiftUI
 struct MasonryItemView<Item: MasonryItem, Content: View>: View {
 
   let item: Item
-  let isSelected: Bool
+  @Binding var isSelected: Bool
   let cellSize: CGSize
   let spacing: CGFloat
   let height: MasonryItemHeight
   let namespace: Namespace.ID
-  let content: (Item, MasonryItemHeight, Bool) -> Content
+  let content: (Item, MasonryItemHeight, Binding<Bool>) -> Content
   let requestHeightUpdate: () -> Void
 
   var body: some View {
@@ -25,14 +25,14 @@ struct MasonryItemView<Item: MasonryItem, Content: View>: View {
       }
       .frame(width: cellSize.width, height: (cellSize.height * height.heightMultiplier) - spacing)
       .overlay {
-        content(item, height, isSelected)
+        content(item, height, $isSelected)
           .environment(\.requestHeightUpdate, requestHeightUpdate)
       }
       Spacer().frame(height: spacing)
         .overlay { Rectangle().fill().foregroundStyle(Color.yellow) }
     }
-//    .matchedGeometryEffect(id: item.id, in: namespace)
-//    .overlay { Rectangle().stroke().foregroundStyle(Color.green) }
-//    .padding(.bottom, itemSpacing)
+    .simultaneousGesture(TapGesture().onEnded({
+      isSelected = true
+    }))
   }
 }

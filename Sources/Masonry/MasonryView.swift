@@ -12,7 +12,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let minItemWidth: CGFloat?
   let width: CGFloat?
   let spacing: CGFloat
-  let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
+  let itemView: (Item, MasonryItemHeight, Binding<Bool>) -> ItemView
   @Binding var selection: Set<Item.ID>
 
   @State private var itemSizeChangeTrigger = UUID()
@@ -22,7 +22,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
-              @ViewBuilder itemView: @escaping (Item, Bool) -> ItemView) {
+              @ViewBuilder itemView: @escaping (Item, Binding<Bool>) -> ItemView) {
     self.items = items
     self._selection = selection
     self.minItemWidth = minItemWidth
@@ -36,7 +36,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
-              @ViewBuilder itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
+              @ViewBuilder itemView: @escaping (Item, MasonryItemHeight, Binding<Bool>) -> ItemView) {
     self.items = items
     self._selection = selection
     self.minItemWidth = minItemWidth
@@ -115,7 +115,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   let metrics: MasonryViewMetrics
   let reloadContent: () -> Void
-  let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
+  let itemView: (Item, MasonryItemHeight, Binding<Bool>) -> ItemView
   @Binding var selection: Set<Item.ID>
 
   @StateObject private var content: MasonryContent<Item>
@@ -130,7 +130,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
        selection: Binding<Set<Item.ID>>,
        metrics: MasonryViewMetrics,
        reloadContent: @escaping () -> Void,
-       itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
+       itemView: @escaping (Item, MasonryItemHeight, Binding<Bool>) -> ItemView) {
     self.metrics = metrics
     self.reloadContent = reloadContent
     self.itemView = itemView
@@ -147,35 +147,24 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
         VStack(spacing: 0) {
           if cell.items.count >= 1 {
             MasonryItemView(item: cell.items[0],
-                            isSelected: selection.contains(cell.items[0].id),
+                            isSelected: $selection.contains(cell.items[0].id, unique: true),
                             cellSize: cellSize,
                             spacing: spacing,
                             height: cell.itemHeights[0],
                             namespace: namespace,
                             content: itemView,
-                            requestHeightUpdate: {
-//                              content.invalidateLayout(from: cell.items[0])
-                              reloadContent()
-                            })
-              .onTapGesture {
-                toggleSelection(for: cell.items[0].id)
-              }
+                            requestHeightUpdate: reloadContent)
+
           }
           if cell.items.count == 2 {
             MasonryItemView(item: cell.items[1],
-                            isSelected: selection.contains(cell.items[1].id),
+                            isSelected: $selection.contains(cell.items[1].id, unique: true),
                             cellSize: cellSize,
                             spacing: spacing,
                             height: cell.itemHeights[1],
                             namespace: namespace,
                             content: itemView,
-                            requestHeightUpdate: {
-//                              content.invalidateLayout(from: cell.items[1])
-                              reloadContent()
-                            })
-              .onTapGesture {
-                toggleSelection(for: cell.items[1].id)
-              }
+                            requestHeightUpdate: reloadContent)
           }
         }
         .offset(y: cellHeight * cell.yOffsetMultiplier)
@@ -198,6 +187,27 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
                spacing: spacing,
                alignment: .top)
     }
+  }
+}
+
+extension Binding where Value: SetAlgebra {
+  func contains(_ element: Value.Element, unique: Bool = false) -> Binding<Bool> {
+    Binding<Bool>(
+      get: {
+        self.wrappedValue.contains(element)
+      },
+      set: { isOn in
+        if isOn {
+          if unique {
+            self.wrappedValue = Value.init([element])
+          } else {
+            self.wrappedValue.insert(element)
+          }
+        } else {
+          self.wrappedValue.remove(element)
+        }
+      }
+    )
   }
 }
 
@@ -244,11 +254,11 @@ public struct MasonryPreview: View {
           }
           Spacer()
         }
-        .background(isSelected ? Color.gray : item.color)
+        .background(isSelected.wrappedValue ? Color.gray : item.color)
         .cornerRadius(5)
         .overlay(
           RoundedRectangle(cornerRadius: 5)
-            .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 3)
+            .stroke(isSelected.wrappedValue ? Color.blue : Color.clear, lineWidth: 3)
         )
       }
     }
