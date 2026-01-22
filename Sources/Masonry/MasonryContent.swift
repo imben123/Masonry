@@ -165,6 +165,52 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
     // throw errors and just act like we're infinitly large
     return i + 1
   }
+
+  // MARK: - Navigation
+
+  /// Finds the cell position that contains the item with the given ID
+  func cellPosition(for itemID: Item.ID) -> Int? {
+    guard items.contains(where: { $0.id == itemID }) else {
+      return nil
+    }
+    for (position, cell) in cells.enumerated() {
+      if cell.items.contains(where: { $0.id == itemID }) {
+        return position
+      }
+    }
+    return nil
+  }
+
+  /// Returns the item ID to select when navigating to the target position.
+  /// If the target is a gap, returns the last item from the cell above the gap.
+  /// If the target has items, returns the appropriate item based on navigation direction.
+  func itemToSelect(at targetPosition: Int, preferLastItem: Bool = false) -> Item.ID? {
+    guard targetPosition >= 0 && targetPosition < endIndex else {
+      return nil
+    }
+    computeCellsForPositions(upTo: targetPosition)
+    let targetCell = cells[safe: targetPosition]
+
+    if let targetCell, !targetCell.items.isEmpty {
+      // Cell has items - select first or last based on preference
+      if preferLastItem, let lastItem = targetCell.items.last {
+        return lastItem.id
+      }
+      return targetCell.items.first?.id
+    }
+
+    // It's a gap - find the item that created it (in the cell above)
+    let cellAboveGap = targetPosition - numberOfItemsPerRow
+    guard cellAboveGap >= 0 else {
+      return nil
+    }
+    computeCellsForPositions(upTo: cellAboveGap)
+    guard let aboveCell = cells[safe: cellAboveGap], !aboveCell.items.isEmpty else {
+      return nil
+    }
+    // Return the last item in the cell above (the tall item that overflows)
+    return aboveCell.items.last?.id
+  }
 }
 
 extension Array {
