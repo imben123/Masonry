@@ -28,7 +28,6 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
 
   private func handleNavigation(_ direction: Direction) -> KeyPress.Result {
     guard let currentID = focusedItem.wrappedValue,
-//          let currentIndex = content.items.firstIndex(where: { $0.id == currentID }),
           let cellIndex = content.firstIndex(where: { $0.items.map(\.id).contains(currentID) }) else {
       // No focus - focus first item if available
       if let firstItemID = content.items.first?.id {
@@ -40,21 +39,9 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
 
     let column = cellIndex % numberOfColumns
     let row = cellIndex / numberOfColumns
-
-    print("column: \(column), row: \(row)")
-
-//    guard let currentID = focusedItem.wrappedValue,
-//          let currentPosition = content.cellPosition(for: currentID) else {
-//      // No focus - focus first item if available
-//      if let firstItemId = content.itemToSelect(at: 0) {
-//        focusedItem.wrappedValue = firstItemId
-//        return .handled
-//      }
-//      return .ignored
-//    }
-//
-//    let targetPosition: Int
-//    let preferLastItem: Bool
+    let cell = content[cellIndex]
+    let numberOfItemsInCell = cell.items.count
+    let indexInCell = cell.items.firstIndex(where: { $0.id == currentID })!
 
     switch direction {
     case .right:
@@ -74,49 +61,101 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
         cell = content[cellIndex]
         item = cell.items.last
       } else {
-        item = cell.items.first
+        if indexInCell == 0 {
+          item = cell.items.first
+        } else {
+          item = cell.items.last
+        }
       }
       guard let item else {
         return .ignored
       }
       focusedItem.wrappedValue = item.id
       return .handled
-    case .left, .up, .down:
-      break
-//    case .left:
-//      let column = currentPosition % numberOfColumns
-//      if column == 0 {
-//        return .ignored // Already at left edge
-//      }
-//      targetPosition = currentPosition - 1
-//      preferLastItem = true // Select last item when moving left (for visual continuity)
-//
-//    case .right:
-//      let column = currentPosition % numberOfColumns
-//      if column >= numberOfColumns - 1 {
-//        return .ignored // Already at right edge
-//      }
-//      targetPosition = currentPosition + 1
-//      preferLastItem = false
-//
-//    case .up:
-//      if currentPosition < numberOfColumns {
-//        return .ignored // Already at top
-//      }
-//      targetPosition = currentPosition - numberOfColumns
-//      preferLastItem = true // Select last item when moving up (bottom of cell above)
-//
-//    case .down:
-//      targetPosition = currentPosition + numberOfColumns
-//      preferLastItem = false
-//    }
-//
-//    if let newId = content.itemToSelect(at: targetPosition, preferLastItem: preferLastItem) {
-//      focusedItem.wrappedValue = newId
-//      return .handled
-    }
 
-    return .ignored
+    case .left:
+      let targetColumn = (column - 1) % numberOfColumns
+      var targetRow = column == 0 ? row - 1 : row
+      var cellIndex = targetRow * numberOfColumns + targetColumn
+      var cell = content[cellIndex]
+      guard !cell.pendingContent else {
+        return .ignored
+      }
+
+      var item: Item?
+      // Handle gap
+      if cell.items.isEmpty {
+        targetRow -= 1
+        cellIndex = targetRow * numberOfColumns + targetColumn
+        cell = content[cellIndex]
+        item = cell.items.last
+      } else {
+        if indexInCell == 0 {
+          item = cell.items.first
+        } else {
+          item = cell.items.last
+        }
+      }
+      guard let item else {
+        return .ignored
+      }
+      focusedItem.wrappedValue = item.id
+      return .handled
+
+    case .up:
+      let targetColumn = column
+      var item: Item?
+      if indexInCell == 0 {
+        var targetRow = row - 1
+        var cellIndex = targetRow * numberOfColumns + targetColumn
+        var cell = content[cellIndex]
+        guard !cell.pendingContent else {
+          return .ignored
+        }
+
+        // Handle gap
+        if cell.items.isEmpty {
+          targetRow -= 1
+          cellIndex = targetRow * numberOfColumns + targetColumn
+          cell = content[cellIndex]
+        }
+        item = cell.items.last
+      } else {
+        item = cell.items[indexInCell - 1]
+      }
+      guard let item else {
+        return .ignored
+      }
+      focusedItem.wrappedValue = item.id
+      return .handled
+
+    case .down:
+      let targetColumn = column
+      var item: Item?
+      if indexInCell == (numberOfItemsInCell - 1) {
+        var targetRow = row + 1
+        var cellIndex = targetRow * numberOfColumns + targetColumn
+        var cell = content[cellIndex]
+        guard !cell.pendingContent else {
+          return .ignored
+        }
+
+        // Handle gap
+        if cell.items.isEmpty {
+          targetRow += 1
+          cellIndex = targetRow * numberOfColumns + targetColumn
+          cell = content[cellIndex]
+        }
+        item = cell.items.first
+      } else {
+        item = cell.items[indexInCell + 1]
+      }
+      guard let item else {
+        return .ignored
+      }
+      focusedItem.wrappedValue = item.id
+      return .handled
+    }
   }
 }
 
