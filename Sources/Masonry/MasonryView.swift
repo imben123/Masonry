@@ -176,6 +176,11 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
         }
         .offset(y: cellHeight * cell.yOffsetMultiplier)
         .frame(width: cellWidth, height: cellHeight, alignment: .top)
+        .onAppear {
+          for item in cell.items {
+            content.itemDidAppear(itemID: item.id)
+          }
+        }
       }
     }
     .focusable()

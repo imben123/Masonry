@@ -54,8 +54,9 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
   private func select(_ itemID: Item.ID) {
     selection = [itemID]
     navigationAnchor = itemID
-    // TODO: This causes a freeze if we've not computed heights of all cell. Perhaps we can resolve this by 
-    scrollProxy?.scrollTo(itemID)
+    if let scrollProxy {
+      content.safeScroll(to: itemID, scrollProxy: scrollProxy)
+    }
   }
 
   private func handleNavigation(_ direction: Direction, phase: KeyPress.Phases) -> KeyPress.Result {

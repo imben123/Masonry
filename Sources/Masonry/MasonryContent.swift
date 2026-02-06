@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessCollection, ObservableObject {
 
@@ -27,6 +28,9 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
   private var gapPositions: [Int] = []
   private var sharedCellPositions: [Int] = []
   private var cells: [MasonryCell<Item>] = []
+  private var itemsComputed: Set<Item.ID> = []
+  private var preventCellComputingAfter: Int?
+  private var reenableCellComputingAfterItem: Item.ID?
 
   private var allGapPositions: [Int] {
     let numberOfCells = items.count + gapPositions.count - sharedCellPositions.count
@@ -63,7 +67,7 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
   }
 
   func computeCellsForPositions(upTo position: Int) {
-    let finalPosition = Swift.min(position, endIndex)
+    let finalPosition = Swift.min(position, preventCellComputingAfter ?? endIndex)
     guard cells.count <= finalPosition else { return }
     for position in cells.count...finalPosition {
       let startPoint = self.startPoint(at: position)
@@ -100,6 +104,9 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
         )
       }
       cells.append(cell)
+      for item in cell.items {
+        itemsComputed.insert(item.id)
+      }
 
       let positionBelow = position + numberOfItemsPerRow
       if cell.nextItemStartPoint > .largeInset, !allGapPositions.contains(positionBelow) {
@@ -210,6 +217,28 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
     }
     // Return the last item in the cell above (the tall item that overflows)
     return aboveCell.items.last?.id
+  }
+
+  func itemDidAppear(itemID: Item.ID) {
+    if reenableCellComputingAfterItem == nil || reenableCellComputingAfterItem == itemID {
+      preventCellComputingAfter = nil
+    }
+  }
+
+  private var safeScrollUUID = UUID()
+  func safeScroll(to item: Item.ID, scrollProxy: ScrollViewProxy) {
+    if itemsComputed.contains(item), let position = self.cellPosition(for: item) {
+      preventCellComputingAfter = position + 20
+      reenableCellComputingAfterItem = item
+      scrollProxy.scrollTo(item)
+      let uuid = UUID()
+      safeScrollUUID = uuid
+      DispatchQueue.main.async { [self] in
+        if safeScrollUUID == uuid {
+          preventCellComputingAfter = nil
+        }
+      }
+    }
   }
 }
 
