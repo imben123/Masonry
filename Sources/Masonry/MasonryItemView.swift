@@ -10,25 +10,16 @@ import SwiftUI
 struct MasonryItemView<Item: MasonryItem, Content: View>: View {
 
   let item: Item
-  var focusedItem: FocusState<Item.ID?>.Binding
+  @Binding var selection: Set<Item.ID>
   let cellSize: CGSize
   let spacing: CGFloat
   let height: MasonryItemHeight
   let namespace: Namespace.ID
-  let content: (Item, MasonryItemHeight, FocusState<Item.ID?>.Binding) -> Content
+  let content: (Item, MasonryItemHeight, Bool) -> Content
   let requestHeightUpdate: () -> Void
 
-  private var isFocusedBinding: Binding<Bool> {
-    Binding(
-      get: { focusedItem.wrappedValue == item.id },
-      set: { newValue in
-        if newValue {
-          focusedItem.wrappedValue = item.id
-        } else if focusedItem.wrappedValue == item.id {
-          focusedItem.wrappedValue = nil
-        }
-      }
-    )
+  private var isSelected: Bool {
+    selection.contains(item.id)
   }
 
   var body: some View {
@@ -38,12 +29,13 @@ struct MasonryItemView<Item: MasonryItem, Content: View>: View {
       }
       .frame(width: cellSize.width, height: (cellSize.height * height.heightMultiplier) - spacing)
       .overlay {
-        content(item, height, focusedItem)
+        content(item, height, isSelected)
           .simultaneousGesture(TapGesture().onEnded({
-            focusedItem.wrappedValue = item.id
+            selection = [item.id]
           }))
           .environment(\.requestHeightUpdate, requestHeightUpdate)
       }
+      .id(item.id)
       Spacer().frame(height: spacing)
         .overlay { Rectangle().fill().foregroundStyle(Color.yellow) }
     }

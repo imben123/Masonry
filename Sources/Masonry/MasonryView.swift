@@ -12,7 +12,8 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let minItemWidth: CGFloat?
   let width: CGFloat?
   let spacing: CGFloat
-  let itemView: (Item, MasonryItemHeight, FocusState<Item.ID?>.Binding) -> ItemView
+  @Binding var selection: Set<Item.ID>
+  let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
 
   @State private var itemSizeChangeTrigger = UUID()
 
@@ -20,23 +21,27 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
-              @ViewBuilder itemView: @escaping (Item, FocusState<Item.ID?>.Binding) -> ItemView) {
+              selection: Binding<Set<Item.ID>>,
+              @ViewBuilder itemView: @escaping (Item, Bool) -> ItemView) {
     self.items = items
     self.minItemWidth = minItemWidth
     self.width = width
     self.spacing = spacing
-    self.itemView = { item, _, focusedItem in itemView(item, focusedItem) }
+    self._selection = selection
+    self.itemView = { item, _, isSelected in itemView(item, isSelected) }
   }
 
   public init(items: [Item],
               minItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
-              @ViewBuilder itemView: @escaping (Item, MasonryItemHeight, FocusState<Item.ID?>.Binding) -> ItemView) {
+              selection: Binding<Set<Item.ID>>,
+              @ViewBuilder itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.items = items
     self.minItemWidth = minItemWidth
     self.width = width
     self.spacing = spacing
+    self._selection = selection
     self.itemView = itemView
   }
 
@@ -54,30 +59,36 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
         metrics: MasonryViewMetrics(width: width,
                                     minItemWidth: minItemWidth,
                                     spacing: spacing),
+        selection: $selection,
+        scrollProxy: nil,
         reloadContent: { self.itemSizeChangeTrigger = UUID() },
         itemView: itemView
       )
       .frame(width: width)
     } else {
       GeometryReader { geometry in
-        ScrollView {
-          _MasonryView(
-            items: items,
-            metrics: MasonryViewMetrics(width: geometry.size.width - 16,
-                                        minItemWidth: minItemWidth,
-                                        spacing: spacing),
-            reloadContent: { self.itemSizeChangeTrigger = UUID() },
-            itemView: itemView
-          )
-          // Assert a brand new MasonryView if the number of columns changes
-          .id(MasonryViewIdentifier(
-            itemSizeChangeTrigger: itemSizeChangeTrigger,
-            items: items,
-            width: geometry.size.width - 16,
-            spacing: spacing,
-            minItemWidth: minItemWidth
-          ))
-          .padding(.horizontal, 8)
+        ScrollViewReader { scrollProxy in
+          ScrollView {
+            _MasonryView(
+              items: items,
+              metrics: MasonryViewMetrics(width: geometry.size.width - 16,
+                                          minItemWidth: minItemWidth,
+                                          spacing: spacing),
+              selection: $selection,
+              scrollProxy: scrollProxy,
+              reloadContent: { self.itemSizeChangeTrigger = UUID() },
+              itemView: itemView
+            )
+            // Assert a brand new MasonryView if the number of columns changes
+            .id(MasonryViewIdentifier(
+              itemSizeChangeTrigger: itemSizeChangeTrigger,
+              items: items,
+              width: geometry.size.width - 16,
+              spacing: spacing,
+              minItemWidth: minItemWidth
+            ))
+            .padding(.horizontal, 8)
+          }
         }
       }
     }
@@ -107,10 +118,11 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   @Namespace private var namespace
 
   let metrics: MasonryViewMetrics
+  @Binding var selection: Set<Item.ID>
+  let scrollProxy: ScrollViewProxy?
   let reloadContent: () -> Void
-  let itemView: (Item, MasonryItemHeight, FocusState<Item.ID?>.Binding) -> ItemView
+  let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
 
-  @FocusState private var focusedItemState: Item.ID?
   @StateObject private var content: MasonryContent<Item>
 
   private var numberOfColumns: Int { metrics.numberOfColumns }
@@ -121,9 +133,13 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   init(items: [Item],
        metrics: MasonryViewMetrics,
+       selection: Binding<Set<Item.ID>>,
+       scrollProxy: ScrollViewProxy?,
        reloadContent: @escaping () -> Void,
-       itemView: @escaping (Item, MasonryItemHeight, FocusState<Item.ID?>.Binding) -> ItemView) {
+       itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.metrics = metrics
+    self._selection = selection
+    self.scrollProxy = scrollProxy
     self.reloadContent = reloadContent
     self.itemView = itemView
     self._content = StateObject(wrappedValue: MasonryContent(
@@ -138,7 +154,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
         VStack(spacing: 0) {
           if cell.items.count >= 1 {
             MasonryItemView(item: cell.items[0],
-                            focusedItem: $focusedItemState,
+                            selection: $selection,
                             cellSize: cellSize,
                             spacing: spacing,
                             height: cell.itemHeights[0],
@@ -149,7 +165,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
           }
           if cell.items.count == 2 {
             MasonryItemView(item: cell.items[1],
-                            focusedItem: $focusedItemState,
+                            selection: $selection,
                             cellSize: cellSize,
                             spacing: spacing,
                             height: cell.itemHeights[1],
@@ -162,9 +178,12 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
         .frame(width: cellWidth, height: cellHeight, alignment: .top)
       }
     }
-    .keyboardNavigation(focusedItem: $focusedItemState,
+    .focusable()
+    .focusEffectDisabled()
+    .keyboardNavigation(selection: $selection,
                         content: content,
-                        numberOfColumns: numberOfColumns)
+                        numberOfColumns: numberOfColumns,
+                        scrollProxy: scrollProxy)
   }
 
   private var columns: [GridItem] {
@@ -199,6 +218,7 @@ nonisolated public struct ExampleItem: MasonryItem {
 public struct MasonryPreview: View {
 
   @State private var items: [ExampleItem] = []
+  @State private var selection: Set<Int> = []
 
   public init() {
     _items = State(initialValue: (0..<10000).map { ExampleItem(index: $0) })
@@ -206,7 +226,7 @@ public struct MasonryPreview: View {
 
   public var body: some View {
     VStack {
-      MasonryView(items: items) { item, _ in
+      MasonryView(items: items, selection: $selection) { item, isSelected in
         VStack {
           Spacer()
           HStack {
@@ -220,7 +240,7 @@ public struct MasonryPreview: View {
         .cornerRadius(5)
         .overlay(
           RoundedRectangle(cornerRadius: 5)
-            .stroke()
+            .stroke(isSelected ? Color.blue : Color.clear, lineWidth: 3)
         )
       }
     }

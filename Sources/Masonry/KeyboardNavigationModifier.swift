@@ -9,29 +9,71 @@ import SwiftUI
 
 @available(iOS 17.0, macOS 14.0, *)
 struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
-  var focusedItem: FocusState<Item.ID?>.Binding
+  @Binding var selection: Set<Item.ID>
   let content: MasonryContent<Item>
   let numberOfColumns: Int
+  let scrollProxy: ScrollViewProxy?
+
+  /// Tracks the current navigation position during a key-hold session.
+  /// This is needed because the selection binding doesn't update between rapid key repeats.
+  @State private var navigationAnchor: Item.ID?
 
   @ViewBuilder
   func body(content view: Content) -> some View {
     view
-      .onKeyPress(.leftArrow) { handleNavigation(.left) }
-      .onKeyPress(.rightArrow) { handleNavigation(.right) }
-      .onKeyPress(.upArrow) { handleNavigation(.up) }
-      .onKeyPress(.downArrow) { handleNavigation(.down) }
+      .onKeyPress(.leftArrow, phases: [.down, .repeat]) { press in handleNavigation(.left, phase: press.phase) }
+      .onKeyPress(.rightArrow, phases: [.down, .repeat]) { press in handleNavigation(.right, phase: press.phase) }
+      .onKeyPress(.upArrow, phases: [.down, .repeat]) { press in handleNavigation(.up, phase: press.phase) }
+      .onKeyPress(.downArrow, phases: [.down, .repeat]) { press in handleNavigation(.down, phase: press.phase) }
   }
 
   private enum Direction {
     case left, right, up, down
   }
 
-  private func handleNavigation(_ direction: Direction) -> KeyPress.Result {
-    guard let currentID = focusedItem.wrappedValue,
+  /// Returns the anchor item ID for navigation based on direction.
+  /// For right/down: use item with max index. For left/up: use item with min index.
+  private func anchorItemID(for direction: Direction) -> Item.ID? {
+    guard !selection.isEmpty else { return nil }
+
+    let selectedIndices = selection.compactMap { id in
+      content.items.firstIndex(where: { $0.id == id })
+    }
+    guard !selectedIndices.isEmpty else { return nil }
+
+    switch direction {
+    case .right, .down:
+      guard let maxIndex = selectedIndices.max() else { return nil }
+      return content.items[maxIndex].id
+    case .left, .up:
+      guard let minIndex = selectedIndices.min() else { return nil }
+      return content.items[minIndex].id
+    }
+  }
+
+  private func select(_ itemID: Item.ID) {
+    selection = [itemID]
+    navigationAnchor = itemID
+    // TODO: This causes a freeze if we've not computed heights of all cell. Perhaps we can resolve this by 
+    scrollProxy?.scrollTo(itemID)
+  }
+
+  private func handleNavigation(_ direction: Direction, phase: KeyPress.Phases) -> KeyPress.Result {
+    // On initial press, sync navigation anchor from selection
+    // On repeat, use the existing navigation anchor
+    let currentID: Item.ID?
+    if phase == .down {
+      currentID = anchorItemID(for: direction)
+      navigationAnchor = currentID
+    } else {
+      currentID = navigationAnchor
+    }
+
+    guard let currentID,
           let cellIndex = content.firstIndex(where: { $0.items.map(\.id).contains(currentID) }) else {
-      // No focus - focus first item if available
+      // No selection - select first item if available
       if let firstItemID = content.items.first?.id {
-        focusedItem.wrappedValue = firstItemID
+        select(firstItemID)
         return .handled
       }
       return .ignored
@@ -43,6 +85,8 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
     let numberOfItemsInCell = cell.items.count
     let indexInCell = cell.items.firstIndex(where: { $0.id == currentID })!
 
+    var item: Item?
+
     switch direction {
     case .right:
       let targetColumn = (column + 1) % numberOfColumns
@@ -53,7 +97,6 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
         return .ignored
       }
 
-      var item: Item?
       // Handle gap
       if cell.items.isEmpty {
         targetRow -= 1
@@ -61,17 +104,8 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
         cell = content[cellIndex]
         item = cell.items.last
       } else {
-        if indexInCell == 0 {
-          item = cell.items.first
-        } else {
-          item = cell.items.last
-        }
+        item = cell.items.first
       }
-      guard let item else {
-        return .ignored
-      }
-      focusedItem.wrappedValue = item.id
-      return .handled
 
     case .left:
       let targetColumn = (column - 1) % numberOfColumns
@@ -82,7 +116,6 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
         return .ignored
       }
 
-      var item: Item?
       // Handle gap
       if cell.items.isEmpty {
         targetRow -= 1
@@ -96,15 +129,9 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
           item = cell.items.last
         }
       }
-      guard let item else {
-        return .ignored
-      }
-      focusedItem.wrappedValue = item.id
-      return .handled
 
     case .up:
       let targetColumn = column
-      var item: Item?
       if indexInCell == 0 {
         var targetRow = row - 1
         var cellIndex = targetRow * numberOfColumns + targetColumn
@@ -123,15 +150,9 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
       } else {
         item = cell.items[indexInCell - 1]
       }
-      guard let item else {
-        return .ignored
-      }
-      focusedItem.wrappedValue = item.id
-      return .handled
 
     case .down:
       let targetColumn = column
-      var item: Item?
       if indexInCell == (numberOfItemsInCell - 1) {
         var targetRow = row + 1
         var cellIndex = targetRow * numberOfColumns + targetColumn
@@ -150,27 +171,29 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
       } else {
         item = cell.items[indexInCell + 1]
       }
-      guard let item else {
-        return .ignored
-      }
-      focusedItem.wrappedValue = item.id
-      return .handled
     }
+    guard let item else {
+      return .ignored
+    }
+    select(item.id)
+    return .handled
   }
 }
 
 extension View {
   @ViewBuilder
   func keyboardNavigation<Item: MasonryItem>(
-    focusedItem: FocusState<Item.ID?>.Binding,
+    selection: Binding<Set<Item.ID>>,
     content: MasonryContent<Item>,
-    numberOfColumns: Int
+    numberOfColumns: Int,
+    scrollProxy: ScrollViewProxy?
   ) -> some View {
     if #available(iOS 17.0, macOS 14.0, *) {
       self.modifier(KeyboardNavigationModifier(
-        focusedItem: focusedItem,
+        selection: selection,
         content: content,
-        numberOfColumns: numberOfColumns
+        numberOfColumns: numberOfColumns,
+        scrollProxy: scrollProxy
       ))
     } else {
       self
