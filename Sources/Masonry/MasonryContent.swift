@@ -49,6 +49,12 @@ final class MasonryContent<Item: MasonryItem>: @preconcurrency RandomAccessColle
     self.items = items
   }
 
+  // Workaround for a Swift optimizer crash in Release builds when optimizing the
+  // synthesized deinitializer under default MainActor isolation.
+  nonisolated deinit {
+    // Intentionally empty.
+  }
+
   func invalidateLayout(from item: Item) {
     guard let cellIndex = cells.firstIndex(where: { $0.items.contains(item) }) else {
       return
