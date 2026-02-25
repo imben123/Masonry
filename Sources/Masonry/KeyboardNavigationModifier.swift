@@ -90,8 +90,11 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
 
     switch direction {
     case .right:
+      if column == numberOfColumns - 1 {
+        return .ignored
+      }
       let targetColumn = (column + 1) % numberOfColumns
-      var targetRow = targetColumn == 0 ? row + 1 : row
+      var targetRow = row
       var cellIndex = targetRow * numberOfColumns + targetColumn
       var cell = content[cellIndex]
       guard !cell.pendingContent else {
@@ -109,8 +112,11 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
       }
 
     case .left:
+      if column == 0 {
+        return .ignored
+      }
       let targetColumn = (column - 1) % numberOfColumns
-      var targetRow = column == 0 ? row - 1 : row
+      var targetRow = row
       var cellIndex = targetRow * numberOfColumns + targetColumn
       var cell = content[cellIndex]
       guard !cell.pendingContent else {

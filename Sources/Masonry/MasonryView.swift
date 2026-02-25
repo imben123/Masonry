@@ -149,7 +149,8 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   }
 
   var body: some View {
-    LazyVGrid(columns: columns, spacing: 0) {
+    _ = selection
+    return LazyVGrid(columns: columns, spacing: 0) {
       ForEach(content, id: \.self) { cell in
         VStack(spacing: 0) {
           if cell.items.count >= 1 {
