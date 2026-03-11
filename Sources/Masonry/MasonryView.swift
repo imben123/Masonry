@@ -10,6 +10,7 @@ import SwiftUI
 public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
   let items: [Item]
   let minItemWidth: CGFloat?
+  let maxItemWidth: CGFloat?
   let width: CGFloat?
   let spacing: CGFloat
   @Binding var selection: Set<Item.ID>
@@ -19,12 +20,14 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   public init(items: [Item],
               minItemWidth: CGFloat? = nil,
+              maxItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
               selection: Binding<Set<Item.ID>>,
               @ViewBuilder itemView: @escaping (Item, Bool) -> ItemView) {
     self.items = items
     self.minItemWidth = minItemWidth
+    self.maxItemWidth = maxItemWidth
     self.width = width
     self.spacing = spacing
     self._selection = selection
@@ -33,12 +36,14 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   public init(items: [Item],
               minItemWidth: CGFloat? = nil,
+              maxItemWidth: CGFloat? = nil,
               width: CGFloat? = nil,
               spacing: CGFloat = 8,
               selection: Binding<Set<Item.ID>>,
               @ViewBuilder itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.items = items
     self.minItemWidth = minItemWidth
+    self.maxItemWidth = maxItemWidth
     self.width = width
     self.spacing = spacing
     self._selection = selection
@@ -58,6 +63,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
         items: items,
         metrics: MasonryViewMetrics(width: width,
                                     minItemWidth: minItemWidth,
+                                    maxItemWidth: maxItemWidth,
                                     spacing: spacing),
         selection: $selection,
         scrollProxy: nil,
@@ -67,12 +73,22 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
       .frame(width: width)
     } else {
       GeometryReader { geometry in
+        let width = geometry.size.width - 16
+        let identifier = MasonryViewIdentifier(
+          itemSizeChangeTrigger: itemSizeChangeTrigger,
+          items: items,
+          width: width,
+          spacing: spacing,
+          minItemWidth: minItemWidth
+        )
+
         ScrollViewReader { scrollProxy in
           ScrollView {
             _MasonryView(
               items: items,
-              metrics: MasonryViewMetrics(width: geometry.size.width - 16,
+              metrics: MasonryViewMetrics(width: width,
                                           minItemWidth: minItemWidth,
+                                          maxItemWidth: maxItemWidth,
                                           spacing: spacing),
               selection: $selection,
               scrollProxy: scrollProxy,
@@ -80,13 +96,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
               itemView: itemView
             )
             // Assert a brand new MasonryView if the number of columns changes
-            .id(MasonryViewIdentifier(
-              itemSizeChangeTrigger: itemSizeChangeTrigger,
-              items: items,
-              width: geometry.size.width - 16,
-              spacing: spacing,
-              minItemWidth: minItemWidth
-            ))
+            .id(identifier)
             .padding(.horizontal, 8)
           }
         }
@@ -126,7 +136,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   @StateObject private var content: MasonryContent<Item>
 
   private var numberOfColumns: Int { metrics.numberOfColumns }
-  private var spacing: CGFloat { metrics.spacing }
+  private var horizontalSpacing: CGFloat { metrics.horizontalSpacing }
   private var cellHeight: CGFloat { metrics.cellHeight }
   private var cellWidth: CGFloat { metrics.cellWidth }
   private var cellSize: CGSize { metrics.cellSize }
@@ -157,7 +167,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
             MasonryItemView(item: cell.items[0],
                             selection: $selection,
                             cellSize: cellSize,
-                            spacing: spacing,
+                            spacing: metrics.verticalSpacing,
                             height: cell.itemHeights[0],
                             namespace: namespace,
                             content: itemView,
@@ -168,7 +178,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
             MasonryItemView(item: cell.items[1],
                             selection: $selection,
                             cellSize: cellSize,
-                            spacing: spacing,
+                            spacing: metrics.verticalSpacing,
                             height: cell.itemHeights[1],
                             namespace: namespace,
                             content: itemView,
@@ -195,7 +205,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   private var columns: [GridItem] {
     return (0..<numberOfColumns).map { _ in
       GridItem(.fixed(cellWidth),
-               spacing: spacing,
+               spacing: horizontalSpacing,
                alignment: .top)
     }
   }
