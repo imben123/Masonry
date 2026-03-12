@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct MasonryCell<Item: MasonryItem>: Hashable {
+struct MasonryCell<Item: MasonryItem>: Hashable, Identifiable {
 
   let pendingContent: Bool
   let index: Int
@@ -17,6 +17,17 @@ struct MasonryCell<Item: MasonryItem>: Hashable {
 
   // Used to make sure every gap is unique
   private let idIfGap: UUID?
+
+  var id: Int {
+    var hasher = Hasher()
+    for item in items {
+      hasher.combine(item.id)
+    }
+    if let idIfGap, items.isEmpty {
+      hasher.combine(idIfGap)
+    }
+    return hasher.finalize()
+  }
 
   static func pendingCell(index: Int) -> MasonryCell<Item> {
     MasonryCell(pendingContent: true, index: index)

@@ -18,6 +18,9 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   @State private var itemSizeChangeTrigger = UUID()
 
+  @State private var skipFirstWidthPass = true
+  @State private var visibleCellIDs: Set<Int> = []
+
   public init(items: [Item],
               minItemWidth: CGFloat? = nil,
               maxItemWidth: CGFloat? = nil,
@@ -66,6 +69,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
                                     maxItemWidth: maxItemWidth,
                                     spacing: spacing),
         selection: $selection,
+        visibleCellIDs: $visibleCellIDs,
         scrollProxy: nil,
         reloadContent: { self.itemSizeChangeTrigger = UUID() },
         itemView: itemView
@@ -91,6 +95,7 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
                                           maxItemWidth: maxItemWidth,
                                           spacing: spacing),
               selection: $selection,
+              visibleCellIDs: $visibleCellIDs,
               scrollProxy: scrollProxy,
               reloadContent: { self.itemSizeChangeTrigger = UUID() },
               itemView: itemView
@@ -98,6 +103,18 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
             // Assert a brand new MasonryView if the number of columns changes
             .id(identifier)
             .padding(.horizontal, 8)
+          }
+          .onChange(of: width) { oldValue, newValue in
+            guard newValue > 10 else {
+              return
+            }
+            if skipFirstWidthPass {
+              skipFirstWidthPass = false
+              return
+            }
+            if let firstVisibleCellID = visibleCellIDs.min() {
+              scrollProxy.scrollTo(firstVisibleCellID, anchor: .top)
+            }
           }
         }
       }
@@ -129,6 +146,7 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   let metrics: MasonryViewMetrics
   @Binding var selection: Set<Item.ID>
+  @Binding var visibleCellIDs: Set<Int>
   let scrollProxy: ScrollViewProxy?
   let reloadContent: () -> Void
   let itemView: (Item, MasonryItemHeight, Bool) -> ItemView
@@ -144,11 +162,13 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
   init(items: [Item],
        metrics: MasonryViewMetrics,
        selection: Binding<Set<Item.ID>>,
+       visibleCellIDs: Binding<Set<Int>>,
        scrollProxy: ScrollViewProxy?,
        reloadContent: @escaping () -> Void,
        itemView: @escaping (Item, MasonryItemHeight, Bool) -> ItemView) {
     self.metrics = metrics
     self._selection = selection
+    self._visibleCellIDs = visibleCellIDs
     self.scrollProxy = scrollProxy
     self.reloadContent = reloadContent
     self.itemView = itemView
@@ -185,15 +205,21 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
                             requestHeightUpdate: reloadContent)
           }
         }
+        .id(cell.id)
         .offset(y: cellHeight * cell.yOffsetMultiplier)
         .frame(width: cellWidth, height: cellHeight, alignment: .top)
         .onAppear {
+          visibleCellIDs.insert(cell.id)
           for item in cell.items {
             content.itemDidAppear(itemID: item.id)
           }
         }
+        .onDisappear {
+          visibleCellIDs.remove(cell.id)
+        }
       }
     }
+    .scrollTargetLayout()
     .focusable()
     .focusEffectDisabled()
     .keyboardNavigation(selection: $selection,
