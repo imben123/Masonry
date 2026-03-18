@@ -17,3 +17,20 @@ public extension EnvironmentValues {
     set { self[RequestHeightUpdateKey.self] = newValue }
   }
 }
+
+private struct MasonryFocusState: EnvironmentKey {
+  static let defaultValue: Binding<Bool>? = nil
+}
+
+extension EnvironmentValues {
+  var masonryFocused: Binding<Bool>? {
+    get { self[MasonryFocusState.self] }
+    set { self[MasonryFocusState.self] = newValue }
+  }
+}
+
+public extension View {
+  func masonryFocused(_ value: Binding<Bool>) -> some View {
+    self.environment(\.masonryFocused, value)
+  }
+}

@@ -126,6 +126,8 @@ struct MasonryViewIdentifier<Item: Hashable & Sendable>: Hashable, Sendable {
 struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
 
   @Namespace private var namespace
+  @FocusState private var isFocused: Bool
+  @Environment(\.masonryFocused) private var masonryFocused
 
   let metrics: MasonryViewMetrics
   @Binding var selection: Set<Item.ID>
@@ -196,6 +198,17 @@ struct _MasonryView<Item: MasonryItem, ItemView: View>: View {
     }
     .focusable()
     .focusEffectDisabled()
+    .focused($isFocused)
+    .onChange(of: masonryFocused?.wrappedValue) {
+      if let newValue = masonryFocused?.wrappedValue, newValue != isFocused {
+        isFocused = newValue
+      }
+    }
+    .onChange(of: isFocused) {
+      if let masonryFocused, masonryFocused.wrappedValue != isFocused {
+        masonryFocused.wrappedValue = isFocused
+      }
+    }
     .keyboardNavigation(selection: $selection,
                         content: content,
                         numberOfColumns: numberOfColumns,

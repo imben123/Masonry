@@ -25,6 +25,13 @@ struct KeyboardNavigationModifier<Item: MasonryItem>: ViewModifier {
       .onKeyPress(.rightArrow, phases: [.down, .repeat]) { press in handleNavigation(.right, phase: press.phase) }
       .onKeyPress(.upArrow, phases: [.down, .repeat]) { press in handleNavigation(.up, phase: press.phase) }
       .onKeyPress(.downArrow, phases: [.down, .repeat]) { press in handleNavigation(.down, phase: press.phase) }
+      .onKeyPress(.escape) {
+        guard !selection.isEmpty else {
+          return .ignored
+        }
+        selection.removeAll()
+        return .handled
+      }
   }
 
   private enum Direction {
