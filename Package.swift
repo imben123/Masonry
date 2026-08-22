@@ -5,7 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "Masonry",
-    platforms: [ .iOS(.v16), .macOS(.v14) ],
+    platforms: [ .iOS(.v17), .macOS(.v14) ],
     products: [
       .library(name: "Masonry", targets: ["Masonry"]),
     ],
