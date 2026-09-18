@@ -50,14 +50,12 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
     self.itemView = itemView
   }
 
-  public var body: some View {
-    bodyWithoutPadding
-      .padding(.vertical, -(minItemWidth ?? 200) * 2)
-      .contentMargins(.vertical, (minItemWidth ?? 200) * 2)
-  }
+  /// How far past the visible edges the grid is laid out, so items are rendered before they
+  /// scroll into view.
+  private var overscan: CGFloat { (minItemWidth ?? 200) * 2 }
 
   @ViewBuilder
-  private var bodyWithoutPadding: some View {
+  public var body: some View {
     if let width {
       _MasonryView(
         items: items,
@@ -71,35 +69,58 @@ public struct MasonryView<Item: MasonryItem, ItemView: View>: View {
         itemView: itemView
       )
       .frame(width: width)
+      .padding(.vertical, -overscan)
+      .contentMargins(.vertical, overscan)
     } else {
       GeometryReader { geometry in
-        let width = geometry.size.width - 16
-        let identifier = MasonryViewIdentifier(
-          itemSizeChangeTrigger: itemSizeChangeTrigger,
-          items: items,
-          width: width,
-          spacing: spacing,
-          minItemWidth: minItemWidth
-        )
+        #if os(macOS)
+        scrollingBody(width: geometry.size.width - 16)
+          // Grow the scroll view past the visible area by the overscan and inset its content
+          // back by the same amount, so the lazy grid renders items before they scroll in
+          // without moving where they appear.
+          .padding(.vertical, -overscan)
+          .contentMargins(.vertical, overscan)
+        #else
+        scrollingBody(width: geometry.size.width - 16)
+          // On iOS only the bottom edge is grown, and through the safe area rather than
+          // content margins. UIKit positions the scroll indicator and makes room for the
+          // navigation bar from the frame's real edges, and a frame pushed up behind the bar
+          // throws that off in ways that differ between an iPhone and an iPad column, so the
+          // top edge stays put. Below, the room for the home indicator comes from the safe
+          // area, and the padding hands that back to UIKit intact.
+          .safeAreaPadding(.bottom, overscan)
+          .padding(.bottom, -overscan)
+        #endif
+      }
+    }
+  }
 
-        ScrollViewReader { scrollProxy in
-          ScrollView {
-            _MasonryView(
-              items: items,
-              metrics: MasonryViewMetrics(width: width,
-                                          minItemWidth: minItemWidth,
-                                          maxItemWidth: maxItemWidth,
-                                          spacing: spacing),
-              selection: $selection,
-              scrollProxy: scrollProxy,
-              reloadContent: { self.itemSizeChangeTrigger = UUID() },
-              itemView: itemView
-            )
-            // Assert a brand new MasonryView if the number of columns changes
-            .id(identifier)
-            .padding(.horizontal, 8)
-          }
-        }
+  @ViewBuilder
+  private func scrollingBody(width: CGFloat) -> some View {
+    let identifier = MasonryViewIdentifier(
+      itemSizeChangeTrigger: itemSizeChangeTrigger,
+      items: items,
+      width: width,
+      spacing: spacing,
+      minItemWidth: minItemWidth
+    )
+
+    ScrollViewReader { scrollProxy in
+      ScrollView {
+        _MasonryView(
+          items: items,
+          metrics: MasonryViewMetrics(width: width,
+                                      minItemWidth: minItemWidth,
+                                      maxItemWidth: maxItemWidth,
+                                      spacing: spacing),
+          selection: $selection,
+          scrollProxy: scrollProxy,
+          reloadContent: { self.itemSizeChangeTrigger = UUID() },
+          itemView: itemView
+        )
+        // Assert a brand new MasonryView if the number of columns changes
+        .id(identifier)
+        .padding(.horizontal, 8)
       }
     }
   }
